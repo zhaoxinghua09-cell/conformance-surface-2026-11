@@ -1,7 +1,7 @@
 {
   "schema": "ai-manifest/v1",
   "repository": "zhaoxinghua09-cell/conformance-surface-2026-11",
-  "role": "规范/投稿仓：加 .well-known/ai.json + README 首屏窄声明",
+  "role": "Conformance-surface repo: machine-readable conformance artifacts plus a visual index; no normative text is claimed here.",
   "what_it_is": "Public visualization + machine-readable conformance surface for the Nov-2026 W3C s-agent-comm / ITU FG-TIDA contributions (Xinghua Zhao, individual). CC BY 4.0.",
   "what_it_is_not": "Not a running commercial service. Not a third-party certification, compliance finding, or regulatory approval.",
   "reproduce": "See the README section \"运行测试 / Running the tests\"; commands are verbatim and require no private network.",
