@@ -24,8 +24,19 @@ import sys
 RESULTS = []
 
 
-def record(group, name, ok, detail=""):
-    RESULTS.append((group, name, bool(ok), detail))
+def record(group, name, ok, detail="", skip=False):
+    """Record one row. Tri-state since 2026-11-27:
+
+    pass  = ok
+    fail  = not ok and not skip
+    skip  = cannot be evaluated from this clone alone (e.g. the neighbour
+            repository is absent). A skip is **not** a pass and **not** a
+            failure: it is printed as SKIP, counted separately, and does not
+            change the exit code. Before this, a row that could simply not be
+            evaluated was reported as FAIL, so an outsider who cloned only
+            this repo always got a red verdict.
+    """
+    RESULTS.append((group, name, bool(ok), detail, bool(skip)))
     return ok
 
 
@@ -76,7 +87,8 @@ def check_digests(root, data, neighbour):
     if not neighbour:
         record("B digests", "neighbour repository available", False,
                "evidence-gated-medical-agent-demo not found next to this root; "
-               "digests cannot be recomputed (this row is a gap, not a pass)")
+               "digests cannot be recomputed (SKIP: clone both repositories to run this row)",
+               skip=True)
         return
 
     ok_n = bad_n = miss_n = 0
@@ -123,7 +135,9 @@ def check_offline(root):
 # --------------------------------------------------------------- executability
 def check_demo(neighbour):
     if not neighbour:
-        record("D demo", "demo repository available", False, "neighbour not found")
+        record("D demo", "demo repository available", False,
+               "neighbour not found (SKIP: clone evidence-gated-medical-agent-demo "
+               "next to this root to run the demo rows)", skip=True)
         return
     py = os.path.join(neighbour, "lgd_medai_demo.py")
     if not os.path.isfile(py):
@@ -219,14 +233,18 @@ def main():
     check_wording(root)
 
     passed = sum(1 for r in RESULTS if r[2])
+    skipped = sum(1 for r in RESULTS if r[4])
     total = len(RESULTS)
+    failed = total - passed - skipped
 
     if a.json:
         print(json.dumps({
             "root": root,
             "neighbour": neighbour,
-            "passed": passed, "total": total,
-            "rows": [{"group": g, "name": n, "ok": o, "detail": d} for g, n, o, d in RESULTS],
+            "passed": passed, "skipped": skipped, "failed": failed, "total": total,
+            "rows": [{"group": g, "name": n, "ok": o, "detail": d,
+                      "state": "pass" if o else ("skip" if sk else "fail")}
+                     for g, n, o, d, sk in RESULTS],
         }, indent=2))
     else:
         print("=" * 78)
@@ -235,21 +253,24 @@ def main():
         print(f"neighbour {neighbour or '(not found)'}")
         print("=" * 78)
         cur = None
-        for g, n, o, d in RESULTS:
+        for g, n, o, d, sk in RESULTS:
             if g != cur:
                 print(f"\n[{g}]")
                 cur = g
-            print(f"  {'PASS' if o else 'FAIL'}  {n:52s} {d}")
+            tag = "PASS" if o else ("SKIP" if sk else "FAIL")
+            print(f"  {tag}  {n:52s} {d}")
         print("\n" + "-" * 78)
-        print(f"  {passed}/{total} passed")
-        gaps = [r for r in RESULTS if not r[2]]
+        print(f"  {passed}/{total} passed · skipped {skipped} · failed {failed}")
+        gaps = [r for r in RESULTS if not r[2] and not r[4]]
         if gaps:
-            print(f"  {len(gaps)} not passing:")
-            for g, n, o, d in gaps:
+            print(f"  {len(gaps)} failing:")
+            for g, n, o, d, sk in gaps:
                 print(f"    - {n}: {d}")
+        if skipped:
+            print(f"  {skipped} skipped (not passes, not failures — see rows above)")
         print("-" * 78)
 
-    return 0 if passed == total else 1
+    return 0 if failed == 0 else 1
 
 
 if __name__ == "__main__":
